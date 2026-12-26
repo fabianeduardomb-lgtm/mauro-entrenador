@@ -3,7 +3,20 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 // Enlace de invitación a la comunidad. Mientras esté vacío, el botón le escribe a Mauro pidiendo entrar.
 const COMUNIDAD = '';
 const TEL = {presencial: '573105550702', virtual: '573222211130'};
-const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Con «reducir movimiento» (o ahorro de batería) la página va en modo suave: aparece y se desvanece, sin barridos ni desplazamientos.
+// El visitante puede pedirla completa con el botón de la portada.
+let pideTodo = false;
+try { pideTodo = localStorage.getItem('movimiento') === 'todo'; } catch (e) { /* navegación privada */ }
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, suave = reduce && !pideTodo;
+if (suave) document.documentElement.classList.add('suave');
+const animar = (el, pasos, op) => { // en modo suave solo queda la opacidad
+  if (suave) { pasos = pasos.filter(p => 'opacity' in p).map(p => ({opacity: p.opacity})); if (!pasos.length) return; }
+  el.animate(pasos, op);
+};
+if (reduce) {
+  const b = $('#mover'); b.hidden = false; b.textContent = pideTodo ? 'Ver con menos movimiento' : 'Ver con todo el movimiento';
+  b.addEventListener('click', () => { try { localStorage.setItem('movimiento', pideTodo ? 'suave' : 'todo'); } catch (e) { return; } location.reload(); });
+}
 
 // ---- barra de pesas: un par de discos por etapa
 const pesas = n => {
@@ -18,7 +31,7 @@ const duo = $('#duo'), corte = $('#corte');
 const cortar = v => { duo.style.setProperty('--p', v + '%'); corte.value = v; };
 corte.addEventListener('input', () => { tocado = true; cortar(+corte.value); });
 let tocado = false;
-if (!quieto) {
+{
   const t0 = performance.now(), dur = 1500, ini = 92, fin = 49;
   cortar(ini);
   const paso = t => { if (tocado || scrollY > 20) return; const u = Math.min(1, Math.max(0, (t - t0 - 350) / dur)), e = 1 - Math.pow(1 - u, 4); cortar(ini + (fin - ini) * e); if (u < 1) requestAnimationFrame(paso); };
@@ -179,32 +192,31 @@ document.addEventListener('visibilitychange', () => { if (son) son.pausa(documen
 // ---- transiciones con el corte de la marca
 const CURVA = 'cubic-bezier(.65,0,.2,1)';
 const barrer = (el, ms, seudo) => {
-  if (quieto) return;
+  if (suave) return;
   el.animate([{clipPath: 'polygon(-40% 0,-15% 0,-30% 100%,-55% 100%)'}, {clipPath: 'polygon(-15% 0,85% 0,70% 100%,-30% 100%)', offset: .5}, {clipPath: 'polygon(130% 0,150% 0,135% 100%,115% 100%)'}], {duration: ms, easing: CURVA, pseudoElement: seudo});
 };
 function cambioEtapa(n) {
-  suena('disco'); if (quieto) return;
+  suena('disco');
   barrer($('.ficha'), 620, '::after');
-  $('.ficha-texto').animate([{opacity: 0, transform: 'translateX(-24px)'}, {opacity: 1, transform: 'none'}], {duration: 420, delay: 230, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)'});
+  animar($('.ficha-texto'), [{opacity: 0, transform: 'translateX(-24px)'}, {opacity: 1, transform: 'none'}], {duration: 420, delay: 230, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)'});
   const m = matchMedia('(max-width:760px)').matches ? 'translateX(50%) ' : '';
-  $('#f-img').animate([{transform: m + 'translateX(45%) skewX(-6deg)', opacity: 0}, {transform: m || 'none', opacity: 1}], {duration: 560, delay: 230, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)'});
-  $$('rect[data-d]', pest[n - 1]).forEach(d => d.animate([{transform: `translateX(${d.dataset.l * 34}px)`}, {transform: 'none'}], {duration: 380, delay: d.style.getPropertyValue('--d') * 90, fill: 'backwards', easing: 'cubic-bezier(.3,1.5,.5,1)'}));
+  animar($('#f-img'), [{transform: m + 'translateX(45%) skewX(-6deg)', opacity: 0}, {transform: m || 'none', opacity: 1}], {duration: 560, delay: 230, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)'});
+  $$('rect[data-d]', pest[n - 1]).forEach(d => animar(d, [{transform: `translateX(${d.dataset.l * 34}px)`}, {transform: 'none'}], {duration: 380, delay: d.style.getPropertyValue('--d') * 90, fill: 'backwards', easing: 'cubic-bezier(.3,1.5,.5,1)'}));
 }
 function cambioPregunta() {
   const fin = paso === lista().length;
   if (son) son.nivel(1 + Math.ceil(paso / 2));
   suena(paso ? 'disco' : 'corte'); if (fin) suena('corte');
-  if (quieto) return;
   if (fin || !dlg.dataset.visto) barrer($('.telon'), fin ? 900 : 700); dlg.dataset.visto = 1;
-  $$('h2, h3, p, .q-op button, .semana > div', hoja).forEach((e, i) => e.animate([{opacity: 0, transform: 'translateX(34px)'}, {opacity: 1, transform: 'none'}], {duration: 380, delay: (fin ? 330 : 40) + i * 38, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)'}));
-  $$('.carga rect[class=on]').slice(-2).forEach((d, i) => d.animate([{transform: `translateX(${i ? 70 : -70}px)`}, {transform: 'none'}], {duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)'}));
-  $('#q-voz').animate([{transform: 'scale(.94)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 260, easing: 'ease-out'});
-  $('#q-img').animate([{translate: '0 0'}, {translate: '0 14px', offset: .35}, {translate: '0 0'}], {duration: 420, easing: 'ease-in-out'});
+  $$('h2, h3, p, .q-op button, .semana > div', hoja).forEach((e, i) => animar(e, [{opacity: 0, transform: 'translateX(34px)'}, {opacity: 1, transform: 'none'}], {duration: 380, delay: (fin ? 330 : 40) + i * 38, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)'}));
+  $$('.carga rect[class=on]').slice(-2).forEach((d, i) => animar(d, [{transform: `translateX(${i ? 70 : -70}px)`}, {transform: 'none'}], {duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)'}));
+  animar($('#q-voz'), [{transform: 'scale(.94)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 260, easing: 'ease-out'});
+  animar($('#q-img'), [{translate: '0 0'}, {translate: '0 14px', offset: .35}, {translate: '0 0'}], {duration: 420, easing: 'ease-in-out'});
 }
 dlg.addEventListener('close', () => { delete dlg.dataset.visto; });
 
 // ---- entradas: palabras que suben, filas que llegan, discos que se cargan
-if (!quieto) {
+{
   $$('h1, main h2').forEach(h => {
     let i = 0; const f = document.createDocumentFragment();
     h.textContent.split(' ').forEach((p, k) => { if (k) f.append(' '); const o = document.createElement('span'), d = document.createElement('span'); o.className = 'pal'; d.textContent = p; d.style.setProperty('--i', i++); o.append(d); f.append(o); });
@@ -221,7 +233,7 @@ if (!quieto) {
 
 // ---- todo lo que depende del scroll, en un solo cuadro
 const demo = $('#demo'), suben = [$('.metodo'), demo, $('.cierre')], num = $('#demo-num'), pasos = $$('#demo-pasos li');
-if (!quieto) suben.forEach(s => s.classList.add('sube'));
+if (!suave) suben.forEach(s => s.classList.add('sube'));
 const mezcla = (a, b, t) => a + (b - a) * t, tope = v => Math.max(0, Math.min(1, v));
 const posar = c => { // c: 0 = brazo abajo, 1 = arriba
   $('#antebrazo').setAttribute('transform', `rotate(${mezcla(2, -92, c).toFixed(1)} 1212 474)`);
@@ -234,21 +246,21 @@ let repAnt = 1, pedido = 0, alto = innerHeight;
 const cuadro = () => {
   pedido = 0; alto = innerHeight;
   const cab = $('.portada').getBoundingClientRect();
-  if (cab.bottom > 0 && !quieto) {
+  if (cab.bottom > 0) {
     const u = tope(-cab.top / cab.height);
     if (!tocado && u > .02) cortar(mezcla(49, -14, tope(u * 1.5)));
-    $$('.duo img').forEach(i => { i.style.transform = `translateY(${(u * 9).toFixed(2)}%)`; });
+    if (!suave) $$('.duo img').forEach(i => { i.style.transform = `translateY(${(u * 9).toFixed(2)}%)`; });
   }
-  if (!quieto) suben.forEach(s => { const t = s.getBoundingClientRect().top; if (t < alto * 1.2 && t > -alto) s.style.setProperty('--c', (1 - tope((alto - t) / (alto * .85))).toFixed(3)); });
+  if (!suave) suben.forEach(s => { const t = s.getBoundingClientRect().top; if (t < alto * 1.2 && t > -alto) s.style.setProperty('--c', (1 - tope((alto - t) / (alto * .85))).toFixed(3)); });
   const mt = $('.metodo').getBoundingClientRect();
-  if (!quieto && mt.top < alto && mt.bottom > 0) $('.metodo-foto').style.scale = mezcla(1.14, 1, tope((alto - mt.top) / alto)).toFixed(3);
+  if (!suave && mt.top < alto && mt.bottom > 0) $('.metodo-foto').style.scale = mezcla(1.14, 1, tope((alto - mt.top) / alto)).toFixed(3);
   const d = demo.getBoundingClientRect();
   if (d.top < alto * 2 && d.bottom > -alto) $$('[data-src]', demo).forEach(i => { i.setAttribute('href', i.dataset.src); i.removeAttribute('data-src'); });
   if (d.top < alto && d.bottom > 0) {
-    if (quieto) { posar(.8); pasos.forEach(p => p.classList.add('on')); } else {
+    {
       const v = tope(-d.top / (d.height - alto)) * 2.999, rep = Math.floor(v) + 1, f = v % 1;
       posar(.5 - .5 * Math.cos(f * Math.PI * 2));
-      if (rep !== repAnt) { repAnt = rep; num.textContent = rep; pasos.forEach((p, i) => p.classList.toggle('on', i === rep - 1)); suena('disco'); num.animate([{transform: 'skewX(-10deg) translateY(18%) scale(.9)', opacity: 0}, {transform: 'skewX(-10deg)', opacity: 1}], {duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)'}); }
+      if (rep !== repAnt) { repAnt = rep; num.textContent = rep; pasos.forEach((p, i) => p.classList.toggle('on', i === rep - 1)); suena('disco'); animar(num, [{transform: 'skewX(-10deg) translateY(18%) scale(.9)', opacity: 0}, {transform: 'skewX(-10deg)', opacity: 1}], {duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)'}); }
     }
   }
   const av = scrollY / Math.max(1, document.documentElement.scrollHeight - alto);
