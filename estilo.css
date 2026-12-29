@@ -228,7 +228,7 @@ dialog .sonido{top:auto;bottom:.9rem}
   .menu{grid-area:1/1}
   .portada{grid-template:auto auto auto auto/minmax(0,1fr);min-height:0}
   .duo{position:relative;grid-area:1/1/3/2;inset:auto;width:100%;height:min(50svh,108vw)}
-  .duo img{inset:0;height:100%;object-position:50% 45%}
+  .duo img{inset:1.8rem 0 0;height:calc(100% - 1.8rem);object-position:50% 0}
   .gancho{grid-row:3;background:var(--blanco);padding:1.5rem var(--borde) 0;max-width:none}
   .entrada{grid-row:4;width:100%;margin:0;border-radius:0;padding:1.4rem var(--borde) 1.8rem}
   .suena,.tablero,.metodo,.mauro,.promesa,.preguntas,.cab{grid-template-columns:minmax(0,1fr)}
